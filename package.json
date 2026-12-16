@@ -1,0 +1,24 @@
+{
+  "name": "restful-booker-api-tests",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+  "test": "newman run collections/restful-booker.postman_collection.json -e environments/restful-booker-prod.postman_environment.json"
+},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Frannmoreno/restful-booker-postman-tests.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Frannmoreno/restful-booker-postman-tests/issues"
+  },
+  "homepage": "https://github.com/Frannmoreno/restful-booker-postman-tests#readme",
+  "devDependencies": {
+    "newman": "^6.2.3"
+  }
+}
