@@ -1,4 +1,4 @@
-![API tests](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/api-tests.yml/badge.svg)
+[![API tests (Newman)](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/newman.yml/badge.svg)](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/newman.yml)
 
 # Restful Booker: API Testing with Postman & Newman
 
