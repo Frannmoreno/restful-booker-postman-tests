@@ -1,6 +1,8 @@
+![API tests](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/api-tests.yml/badge.svg)
+
 # Restful Booker: API Testing with Postman & Newman
 
-API test collection for **Restful Booker**, a public hotel booking API designed for practicing testing.  
+API test collection for Restful Booker, a public hotel booking API designed for practicing testing.
 API documentation: https://restful-booker.herokuapp.com/apidoc/index.html
 
 ## Purpose
@@ -13,80 +15,94 @@ I built it step by step by hand, using Claude (Anthropic's AI) as a learning aid
 
 ## What It Covers
 
-The collection includes **17 requests** and **32 assertions**.
+The collection includes 17 requests and 32 assertions.
 
 | Area | What Is Validated |
 | :--- | :--- |
-| **Health** | `GET /ping` |
-| **Read** | Booking list (structure, response time) and single booking details (core fields) |
-| **Authentication** | Token generation with valid credentials; negative case with invalid credentials |
-| **Creation** | `POST /booking`: response matches the payload sent, and a follow-up `GET` confirms persistence |
-| **Update** | `PUT` and `PATCH`: changes applied, omitted fields preserved, final state verified via `GET` |
-| **Security** | Unauthenticated `PUT` and `DELETE` rejected, plus verification that the booking was neither modified nor deleted |
-| **Deletion** | `DELETE` with valid token and verification that the booking no longer exists (`404`) |
+| Health | `GET /ping` |
+| Read | Booking list (structure, response time) and single booking details (core fields) |
+| Authentication | Token generation with valid credentials; negative case with invalid credentials |
+| Creation | `POST /booking`: response matches the payload sent, and a follow-up `GET` confirms persistence |
+| Update | `PUT` and `PATCH`: changes applied, omitted fields preserved, final state verified via `GET` |
+| Security | Unauthenticated `PUT` and `DELETE` rejected, plus verification that the booking was neither modified nor deleted |
+| Deletion | `DELETE` with valid token and verification that the booking no longer exists (`404`) |
 
 ## Design Decisions
 
-- **No hardcoded IDs.** The API resets every 10 minutes, so tests fetch or create their own data and chain them using variables (`bookingId`, `newBookingId`, `token`).
-- **Verify actual state, not just the response.** Every `POST`, `PUT`, `PATCH`, and `DELETE` is followed by a `GET` to confirm what persisted. A request's response only states what the API *claims* it did; the follow-up `GET` proves what it actually did.
-- **Expected state stored in a variable.** An `expectedBooking` variable tracks how the booking should look (combining the `PUT` and `PATCH` payloads), and verification `GET` requests assert against it with no hardcoded values.
-- **Sentinel data in negative cases.** The unauthenticated `PUT` uses clearly distinct values (`"Intruder"`, `9999`), so if the API accepted it by mistake, the follow-up `GET` would immediately catch it.
-- **Change one thing at a time in negative tests.** The unauthenticated request is identical to the valid one except for the missing token, isolating the exact cause of rejection.
-- **Environments vs. collection variables.** Environment variables hold environment-specific values (`baseUrl`), while collection variables store runtime-computed data.
+* **No hardcoded IDs.** The API resets every 10 minutes, so tests fetch or create their own data and chain them using variables (`bookingId`, `newBookingId`, `token`).
+* **Verify actual state, not just the response.** Every `POST`, `PUT`, `PATCH`, and `DELETE` is followed by a `GET` to confirm what persisted. A request's response only states what the API claims it did; the follow-up `GET` proves what it actually did.
+* **Expected state stored in a variable.** An `expectedBooking` variable tracks how the booking should look (combining the `PUT` and `PATCH` payloads), and verification `GET` requests assert against it with no hardcoded values.
+* **Sentinel data in negative cases.** The unauthenticated `PUT` uses clearly distinct values (`"Intruder"`, `9999`), so if the API accepted it by mistake, the follow-up `GET` would immediately catch it.
+* **Change one thing at a time in negative tests.** The unauthenticated request is identical to the valid one except for the missing token, isolating the exact cause of rejection.
+* **Environments vs. collection variables.** Environment variables hold environment-specific values (`baseUrl`), while collection variables store runtime-computed data.
 
 ## Findings
 
-Behaviors observed while running the API that deviate from what would be expected in a well-designed API. The tests covering these include `[KNOWN ISSUE]` in their names—they pass today and alert if the behavior changes.
+Behaviors observed while running the API that deviate from what would be expected in a well-designed API. The tests covering these include `KNOWN ISSUE` in their names—they pass today and alert if the behavior changes.
 
 | # | Endpoint | Observed | Expected | Impact |
-| :--- | :--- | :--- | :--- | :--- |
+| :- | :--- | :--- | :--- | :--- |
 | 1 | `POST /auth` with invalid credentials | `200 OK`, no token in body | `401 Unauthorized` | A client checking only the status code would assume authentication succeeded |
-| 2 | `POST /booking` with date `2026-12-018` | `200 OK`, saved as `2026-12-18` | `400 Bad Request` | The API silently auto-corrects invalid input, masking client-side errors |
+| 2 | `POST /booking` with date `2026-12-45` | `200 OK`, saved as `2026-12-18` | `400 Bad Request` | The API silently auto-corrects invalid input, masking client-side errors |
 | 3 | Successful `DELETE /booking/:id` | `201 Created` | `200 OK` or `204 No Content` | `201` means "created," not "deleted" |
-| 4 | `PUT` / `DELETE` without token | `403 Forbidden` | `401 Unauthorized` (missing identity) or `403`, depending on convention | Minor: debatable design choice, noted for completeness |
+| 4 | `PUT`/`DELETE` without token | `403 Forbidden` | `401 Unauthorized` (missing identity) or `403`, depending on convention | Minor, debatable design choice, noted for completeness |
 | 5 | `GET /ping` | `201 Created` | `200 OK` | Minor |
 
 ## Project Structure
 
 ```text
-├── collections/    Exported Postman collection
-├── environments/   Exported environment (baseUrl and public API credentials)
+├── collections/   Exported Postman collection
+├── environments/  Exported environment (baseUrl and public API credentials)
 ├── package.json
 └── README.md
-```
+How to Run
+In Postman
+Import the files from collections/ and environments/.
 
-## How to Run
+Select the Restful Booker - Prod environment.
 
-### In Postman
-1. Import the files from `collections/` and `environments/`.
-2. Select the **Restful Booker - Prod** environment.
-3. Open the **Collection Runner** and run the collection in order—several requests rely on variables generated by earlier ones.
+Open the Collection Runner and run the collection in order—several requests rely on variables generated by earlier ones.
 
-### With Newman (CLI)
-```bash
+With Newman (CLI)
+Bash
 npm install
 npm test
-```
-`npm test` runs the full collection against the environment. If any assertion fails, Newman exits with a non-zero status code, making it ready for CI integration.
+npm test runs the full collection against the environment. If any assertion fails, Newman exits with a non-zero status code, making it ready for CI integration.
 
-## Scope & Limitations
+To generate an HTML execution report:
 
-- Restful Booker is a practice API: data and credentials (`admin` / `password123`) are public.
-- This is a learning project. It does not cover load testing, deep security testing, or formal contract (schema) validation.
-- Deleting a non-existent booking ID is not covered yet.
-- The API is shared publicly and resets every 10 minutes, so external traffic can occasionally affect test runs.
+Bash
+npm run test:report
+This creates a visual report at reports/report.html using newman-reporter-htmlextra.
 
-## Next Steps
+Continuous Integration
+This repository uses GitHub Actions to run the Newman test suite automatically on every push and pull request. The workflow publishes the HTML report (reports/report.html) as a downloadable artifact even if tests fail, allowing quick inspection of any assertion errors.
 
-- [ ] HTML reporting with `newman-reporter-htmlextra`
-- [ ] Automated runs on every push via GitHub Actions
-- [ ] Replicate test cases using Playwright API testing
-- [ ] Response schema validation
-- [ ] Add negative test case for `DELETE` on a non-existent ID
+Scope & Limitations
+Restful Booker is a practice API: data and credentials (admin / password123) are public.
 
-## About Me
+This is a learning project; it does not cover load testing, deep security testing, or formal contract (schema) validation.
 
-**Franco Moreno** — SaaS QA Engineer with 3+ years of experience in functional, exploratory, and regression testing, test case design, defect tracking, and release validation. Currently building test automation skills and open to opportunities as a **QA Analyst**, **Manual QA**, **QA Engineer**, or in **AI Quality Evaluation**.
+Deleting a non-existent booking ID is not covered yet.
 
-- LinkedIn: https://www.linkedin.com/in/franco-nahuel-moreno-770186236/
-- Portfolio: https://90131524156.clickup.ai/a/h/2ky43uhw-4279/fba8266d0e66250
+The API is shared publicly and resets every 10 minutes, so external traffic can occasionally affect test runs.
+
+CI runs depend on the availability of a third-party public API, so occasional pipeline failures may reflect external downtime rather than an actual test defect.
+
+Next Steps
+[x] HTML reporting with newman-reporter-htmlextra
+
+[x] Automated runs on every push via GitHub Actions
+
+[ ] Replicate test cases using Playwright API testing
+
+[ ] Response schema validation
+
+[ ] Add negative test case for DELETE on a non-existent ID
+
+About Me
+Franco Moreno — SaaS QA Engineer with 2+ years of experience in functional, exploratory, and regression testing, test case design, defect tracking, and release validation. Currently building test automation skills and open to opportunities as a QA Analyst, Manual QA, QA Engineer, or in AI Quality Evaluation.
+
+LinkedIn: https://www.linkedin.com/in/franco-nahuel-moreno-770186236/
+
+Portfolio: https://90131524156.clickup.ai/a/h/2ky43uhw-4279/fba8266d0e66250
