@@ -97,6 +97,16 @@ docker run --rm -v "$(pwd)/reports:/app/reports" restful-booker-tests
 - `-v` conecta la carpeta `reports/` de tu máquina con la del contenedor; sin eso, el reporte quedaría adentro y se perdería al borrarse el contenedor.
 - El contenedor devuelve el código de salida de Newman.
 
+## Jenkins
+
+Además de GitHub Actions, el repo incluye un `Jenkinsfile` con un pipeline declarativo que:
+
+1. Instala dependencias con `npm ci`.
+2. Ejecuta la colección con Newman (`npm run test:report`).
+3. Archiva el reporte HTML aunque el build falle (`post { always { ... } }`).
+
+Lo ejecuto en una instancia local de Jenkins corriendo en Docker, con una imagen propia que agrega la librería `libatomic1`, que necesita el Node descargado por el plugin NodeJS. El puerto se publica solo en `127.0.0.1` y no se expone a la red.
+
 ## Integración continua
 
 El workflow de GitHub Actions se ejecuta en cada push a `main`, en cada pull request y de forma manual, y tiene dos jobs:
