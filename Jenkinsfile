@@ -13,6 +13,7 @@ pipeline {
         }
         stage('Correr tests') {
             steps {
+                sh 'rm -rf reports'
                 sh 'npm run test:report'
             }
         }
