@@ -47,8 +47,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"Status es 200\",() =>{",
-              "    pm.expect(pm.response.code).to.eql(200);",
+              "pm.test(\"Status es 201\",() =>{",
+              "    pm.expect(pm.response.code).to.eql(201);",
               "});",
               "",
               "pm.test(\"La respuesta es un array con bookingid\", () => {",
