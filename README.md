@@ -1,110 +1,131 @@
+# Restful Booker: API Testing con Postman y Newman
+
 [![API tests (Newman)](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/newman.yml/badge.svg)](https://github.com/Frannmoreno/restful-booker-postman-tests/actions/workflows/newman.yml)
 
-# Restful Booker: API Testing with Postman & Newman
+Colección de pruebas de API sobre [Restful Booker](https://restful-booker.herokuapp.com), una API pública de reservas de hotel creada para practicar testing. Documentación de la API: https://restful-booker.herokuapp.com/apidoc/index.html
 
-API test collection for Restful Booker, a public hotel booking API designed for practicing testing.
-API documentation: [https://restful-booker.herokuapp.com/apidoc/index.html](https://restful-booker.herokuapp.com/apidoc/index.html)
+## Propósito
 
-## Purpose
+Vengo de QA manual, funcional y exploratorio en productos SaaS. Este proyecto es el segundo paso de mi camino hacia la automatización (el primero fue una [suite E2E con Playwright](https://github.com/TU-USUARIO/saucedemo-playwright)) y apunta a algo concreto: **no solo ejecutar requests, sino verificar que la API se comporta correctamente en cada paso**, incluyendo lo que no debería pasar.
 
-I come from a background in manual, functional, and exploratory QA for SaaS products. This project is the second step on my path into test automation (the first was an E2E suite with Playwright) and focuses on a clear goal: not just running requests, but verifying that the API behaves properly at every step—including what shouldn't happen.
+## Cómo lo construí
 
-## How I Built It
+Lo armé paso a paso, a mano, y usé a Claude (IA de Anthropic) como apoyo para aprender: me explicó conceptos, revisó mis dudas y discutimos qué validar en cada caso. Las pruebas, los errores y los hallazgos los resolví y los confirmé yo mismo ejecutando las requests. Un ejemplo: en un momento Postman sugirió "arreglar" un test cambiando el valor esperado para que coincidiera con la respuesta. Lo rechacé, porque eso tapaba un comportamiento de la API que justamente valía la pena documentar (ver Hallazgos).
 
-I built it step by step by hand, using Claude (Anthropic's AI) as a learning aid to clarify concepts, review questions, and discuss what to validate in each scenario. I wrote the tests, debugged the errors, and confirmed all findings myself by running the requests. For example, at one point Postman suggested "fixing" a test by changing the expected value to match the response. I rejected that—it would have hidden an API quirk that was actually worth documenting (see [Findings](#findings)).
+## Qué cubre
 
-## What It Covers
+La colección tiene **17 requests y 32 aserciones**.
 
-The collection includes 17 requests and 32 assertions.
+| Área | Qué se valida |
+|---|---|
+| Salud | `GET /ping` |
+| Lectura | Listado de reservas (estructura, tiempo de respuesta) y detalle de una reserva (campos principales) |
+| Autenticación | Creación de token con credenciales válidas; caso negativo con credenciales inválidas |
+| Creación | `POST /booking`: la respuesta coincide con lo enviado y el `GET` posterior confirma que quedó guardado |
+| Actualización | `PUT` y `PATCH`: cambios reflejados, campos no enviados preservados, estado final verificado con `GET` |
+| Seguridad | `PUT` y `DELETE` sin token rechazados, y verificación de que la reserva **no se modificó ni se borró** |
+| Borrado | `DELETE` con token y verificación de que la reserva ya no existe (404) |
 
-| Area | What Is Validated |
-| :--- | :--- |
-| Health | `GET /ping` |
-| Read | Booking list (structure, response time) and single booking details (core fields) |
-| Authentication | Token generation with valid credentials; negative case with invalid credentials |
-| Creation | `POST /booking`: response matches the payload sent, and a follow-up `GET` confirms persistence |
-| Update | `PUT` and `PATCH`: changes applied, omitted fields preserved, final state verified via `GET` |
-| Security | Unauthenticated `PUT` and `DELETE` rejected, plus verification that the booking was neither modified nor deleted |
-| Deletion | `DELETE` with valid token and verification that the booking no longer exists (`404`) |
+## Stack
 
-## Design Decisions
+- Postman (diseño de la colección) y Newman (ejecución por línea de comandos)
+- Reporte HTML con `newman-reporter-htmlextra`
+- GitHub Actions para CI
+- Docker
 
-* **No hardcoded IDs.** The API resets every 10 minutes, so tests fetch or create their own data and chain them using variables (`bookingId`, `newBookingId`, `token`).
-* **Verify actual state, not just the response.** Every `POST`, `PUT`, `PATCH`, and `DELETE` is followed by a `GET` to confirm what persisted. A request's response only states what the API claims it did; the follow-up `GET` proves what it actually did.
-* **Expected state stored in a variable.** An `expectedBooking` variable tracks how the booking should look (combining the `PUT` and `PATCH` payloads), and verification `GET` requests assert against it with no hardcoded values.
-* **Sentinel data in negative cases.** The unauthenticated `PUT` uses clearly distinct values (`"Intruder"`, `9999`), so if the API accepted it by mistake, the follow-up `GET` would immediately catch it.
-* **Change one thing at a time in negative tests.** The unauthenticated request is identical to the valid one except for the missing token, isolating the exact cause of rejection.
-* **Environments vs. collection variables.** Environment variables hold environment-specific values (`baseUrl`), while collection variables store runtime-computed data.
+## Decisiones de diseño
 
-## Findings
+- **Sin IDs fijos.** La API se resetea cada 10 minutos, así que los tests obtienen o crean sus propios datos y los encadenan con variables (`bookingId`, `newBookingId`, `token`).
+- **Verificar el estado real, no solo la respuesta.** Después de cada `POST`, `PUT`, `PATCH` y `DELETE` hay un `GET` que confirma lo que quedó persistido. La respuesta de un pedido dice lo que la API *afirma* que hizo, y el `GET` confirma lo que *hizo*.
+- **Estado esperado en una variable.** Una variable (`expectedBooking`) acumula cómo debería quedar la reserva (lo enviado en el `PUT` más lo del `PATCH`), y los `GET` de verificación comparan contra eso sin valores escritos a mano.
+- **Datos centinela en los casos negativos.** El `PUT` sin token usa valores claramente distintos a los de la reserva ("Intruso", 9999), de modo que si la API lo aceptara por error, el `GET` posterior lo delataría.
+- **Un caso negativo cambia una sola cosa.** El pedido sin token es igual al que funciona, salvo por el token, para saber a qué se debe el rechazo.
+- **Environment para lo que cambia por ambiente** (`baseUrl`) y variables de colección para lo que se calcula en ejecución.
+- **El camino feliz se confirma antes que el caso negativo.** Si el pedido válido ya devolviera 403, un negativo con 403 no demostraría nada.
 
-Behaviors observed while running the API that deviate from what would be expected in a well-designed API. The tests covering these include `KNOWN ISSUE` in their names—they pass today and alert if the behavior changes.
+## Hallazgos
 
-| # | Endpoint | Observed | Expected | Impact |
-| :- | :--- | :--- | :--- | :--- |
-| 1 | `POST /auth` with invalid credentials | `200 OK`, no token in body | `401 Unauthorized` | A client checking only the status code would assume authentication succeeded |
-| 2 | `POST /booking` with date `2026-12-45` | `200 OK`, saved as `2026-12-18` | `400 Bad Request` | The API silently auto-corrects invalid input, masking client-side errors |
-| 3 | Successful `DELETE /booking/:id` | `201 Created` | `200 OK` or `204 No Content` | `201` means "created," not "deleted" |
-| 4 | `PUT`/`DELETE` without token | `403 Forbidden` | `401 Unauthorized` (missing identity) or `403`, depending on convention | Minor, debatable design choice, noted for completeness |
-| 5 | `GET /ping` | `201 Created` | `200 OK` | Minor |
+Comportamientos que observé al ejecutar la API y que no coinciden con lo que esperaría de una API bien diseñada. Los tests que los cubren llevan `[KNOWN ISSUE]` en el nombre: pasan hoy y avisan si el comportamiento cambia.
 
-## Project Structure
+| # | Endpoint | Observado | Esperado | Impacto |
+|---|---|---|---|---|
+| 1 | `POST /auth` con credenciales inválidas | 200 OK, sin token en el body | 401 Unauthorized | Un cliente que solo mire el status cree que se autenticó |
+| 2 | `POST /booking` con fecha `2026-12-018` | 200 OK, guardada como `2026-12-18` | 400 Bad Request | La API corrige datos inválidos en silencio y oculta errores del cliente |
+| 3 | `DELETE /booking/:id` exitoso | 201 Created | 200 OK o 204 No Content | 201 significa "creado", no "borrado" |
+| 4 | `PUT`/`DELETE` sin token | 403 Forbidden | 401 Unauthorized (no hay identidad) o 403, según el criterio | Menor: es discutible, lo dejo anotado |
+| 5 | `GET /ping` | 201 Created | 200 OK | Menor |
 
-```text
-├── collections/   Exported Postman collection
-├── environments/  Exported environment (baseUrl and public API credentials)
+## Estructura
+
+```
+├── collections/      Colección de Postman exportada
+├── environments/     Environment exportado (baseUrl y credenciales públicas de la API)
+├── Dockerfile        Imagen para ejecutar la colección en un contenedor
+├── .dockerignore     Archivos que no entran a la imagen
 ├── package.json
-└── README.md
+├── package-lock.json
+└── .github/
+    └── workflows/    Pipeline de CI (newman.yml)
 ```
 
-## How to Run
+## Cómo correrlo
 
-### In Postman
+**En Postman**
+1. Importá el archivo de `collections/` y el de `environments/`.
+2. Seleccioná el environment `Restful Booker - Prod`.
+3. Abrí el Collection Runner y ejecutá la colección **en orden**: algunas requests dependen de variables que crean las anteriores.
 
-1. Import the files from `collections/` and `environments/`.
-2. Select the `Restful Booker - Prod` environment.
-3. Open the Collection Runner and run the collection in order—several requests rely on variables generated by earlier ones.
-
-### With Newman (CLI)
-
+**Con Newman (línea de comandos)**
 ```bash
 npm install
-npm test
+npm test                # resultado en la terminal
+npm run test:report     # además genera reports/report.html
 ```
+Si alguna aserción falla, Newman termina con código de salida distinto de 0, que es lo que lee el pipeline de CI.
 
-`npm test` runs the full collection against the environment. If any assertion fails, Newman exits with a non-zero status code, making it ready for CI integration.
+## Docker
 
-To generate an HTML execution report:
+La colección también corre dentro de un contenedor, para que el entorno sea el mismo en cualquier máquina.
 
 ```bash
-npm run test:report
+docker build -t restful-booker-tests .
+docker run --rm -v "$(pwd)/reports:/app/reports" restful-booker-tests
 ```
 
-This creates a visual report at `reports/report.html` using `newman-reporter-htmlextra`.
+- El `Dockerfile` parte de `node:lts-slim`, instala las dependencias con `npm ci` y ejecuta `npm run test:report`.
+- Copia primero `package.json` y `package-lock.json` y después la colección, para que Docker reutilice la capa de dependencias mientras no cambien.
+- `-v` conecta la carpeta `reports/` de tu máquina con la del contenedor; sin eso, el reporte quedaría adentro y se perdería al borrarse el contenedor.
+- El contenedor devuelve el código de salida de Newman.
 
-## Continuous Integration
+## Integración continua
 
-This repository uses **GitHub Actions** to run the Newman test suite automatically on every `push` and `pull request`. The workflow publishes the HTML report (`reports/report.html`) as a downloadable artifact even if tests fail, allowing quick inspection of any assertion errors.
+El workflow de GitHub Actions se ejecuta en cada push a `main`, en cada pull request y de forma manual, y tiene dos jobs:
 
-## Scope & Limitations
+1. **`newman`:** instala dependencias con `npm ci`, ejecuta la colección con el reporte HTML y lo publica como artifact (`newman-report`).
+2. **`docker`:** corre **después** del primero (`needs: newman`), construye la imagen, ejecuta la colección dentro del contenedor y publica su reporte (`newman-report-docker`).
 
-* Restful Booker is a practice API: data and credentials (`admin` / `password123`) are public.
-* This is a learning project; it does not cover load testing, deep security testing, or formal contract (schema) validation.
-* Deleting a non-existent booking ID is not covered yet.
-* The API is shared publicly and resets every 10 minutes, so external traffic can occasionally affect test runs.
-* CI runs depend on the availability of a third-party public API, so occasional pipeline failures may reflect external downtime rather than an actual test defect.
+El reporte se sube siempre (`if: always()`), incluso cuando hay tests fallidos, que es cuando más se necesita. Validé el pipeline provocando un fallo a propósito (un `201` cambiado por `200`): el job quedó en rojo y el reporte igual se subió.
 
-## Next Steps
+El segundo job espera al primero para que no se ejecuten a la vez contra la misma API pública, que es compartida y se resetea cada 10 minutos.
 
-- [x] HTML reporting with `newman-reporter-htmlextra`
-- [x] Automated runs on every push via GitHub Actions
-- [ ] Replicate test cases using Playwright API testing
-- [ ] Response schema validation
-- [ ] Add negative test case for `DELETE` on a non-existent ID
+## Alcance y límites
 
-## About Me
+- Restful Booker es una API de práctica: los datos y las credenciales (`admin` / `password123`) son públicos.
+- Es un proyecto de aprendizaje. No cubre carga, seguridad en profundidad ni contratos formales (schemas).
+- No probé un `DELETE` sobre un ID inexistente.
+- El CI depende de una API pública ajena: si está caída o lenta, el pipeline puede fallar sin que haya un bug en los tests. En un producto real correría contra un ambiente propio y controlado.
+- La API se comparte con otras personas, así que una ejecución puede verse afectada por tráfico ajeno.
 
-Franco Moreno — SaaS QA Engineer with 2+ years of experience in functional, exploratory, and regression testing, test case design, defect tracking, and release validation. Currently building test automation skills and open to opportunities as a QA Analyst, Manual QA, QA Engineer, or in AI Quality Evaluation.
+## Próximos pasos
 
-* LinkedIn: [https://www.linkedin.com/in/franco-nahuel-moreno-770186236/](https://www.linkedin.com/in/franco-nahuel-moreno-770186236/)
-* Portfolio: [https://90131524156.clickup.ai/a/h/2ky43uhw-4279/fba8266d0e66250](https://90131524156.clickup.ai/a/h/2ky43uhw-4279/fba8266d0e66250)
+- [x] Reporte HTML con `newman-reporter-htmlextra`
+- [x] Ejecución automática en cada push con GitHub Actions
+- [x] Ejecución en contenedor con Docker
+- [ ] Replicar los casos con Playwright API testing
+- [ ] Validación de schemas de respuesta
+- [ ] Caso de `DELETE` sobre un ID inexistente
+- [ ] Pipeline equivalente en Jenkins
+
+## Sobre mí
+
+Franco Moreno, QA de productos SaaS. Experiencia en QA funcional, exploratorio y de regresión, diseño de casos, seguimiento de defectos y validación de releases. Sumando automatización y buscando oportunidades como QA Analyst, Manual QA, QA Engineer o evaluación de calidad de IA.
